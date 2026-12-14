@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Bütçe ve Harcama Takibi</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ÜST BAŞLIK + AY SEÇİCİ -->
+  <header id="app-header" class="app-header">
+    <div class="app-brand">
+      <span class="brand-mark" aria-hidden="true">₺</span>
+      <h1 id="app-title">Bütçe ve Harcama Takibi</h1>
+    </div>
+
+    <div class="header-actions">
+      <!-- Veri işlemleri -->
+      <div id="data-actions" class="data-actions" role="group" aria-label="Veri işlemleri">
+        <button type="button" id="btn-load-demo" class="btn btn-secondary btn-data">
+          <svg class="btn-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M8 2.5v7M5 6.5l3 3 3-3M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Demo Verisi Yükle
+        </button>
+        <button type="button" id="btn-reset-data" class="btn btn-danger btn-data">
+          <svg class="btn-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Veriyi Sıfırla
+        </button>
+      </div>
+
+      <div id="month-selector" class="month-selector">
+        <button type="button" id="btn-prev-month" class="btn btn-icon" aria-label="Önceki ay">&#8249;</button>
+        <label for="input-month" class="visually-hidden">Ay seçin</label>
+        <input type="month" id="input-month" name="month">
+        <button type="button" id="btn-next-month" class="btn btn-icon" aria-label="Sonraki ay">&#8250;</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-main" class="container">
+
+    <!-- GENEL BAKIŞ: özet kartları + aylık bütçe -->
+    <div class="overview">
+
+      <!-- ÖZET KARTLARI (Kalan Bakiye öne çıkan kart) -->
+      <section id="summary-section" class="summary-grid" aria-label="Aylık özet">
+        <article id="card-balance" class="summary-card card-balance card-hero">
+          <h2 class="summary-label">Kalan Bakiye</h2>
+          <p id="total-balance" class="summary-value">₺0,00</p>
+          <p id="balance-meta" class="summary-meta">Bu ay için henüz kayıt yok</p>
+        </article>
+
+        <article id="card-income" class="summary-card card-income">
+          <h2 class="summary-label">Toplam Gelir</h2>
+          <p id="total-income" class="summary-value">₺0,00</p>
+          <p id="income-count" class="summary-meta">0 işlem</p>
+        </article>
+
+        <article id="card-expense" class="summary-card card-expense">
+          <h2 class="summary-label">Toplam Gider</h2>
+          <p id="total-expense" class="summary-value">₺0,00</p>
+          <p id="expense-count" class="summary-meta">0 işlem</p>
+        </article>
+      </section>
+
+      <!-- TOPLAM AYLIK BÜTÇE KULLANIMI
+           Durum: kapsayıcıya .is-warning (%80+) veya .is-danger (%100+) eklenir -->
+      <section id="overall-budget" class="panel overall-budget" aria-labelledby="overall-budget-title">
+        <h2 id="overall-budget-title" class="overall-budget-title">Aylık Bütçe Kullanımı</h2>
+
+        <div class="overall-budget-figure">
+          <p class="overall-budget-percent-wrap">
+            <span id="overall-budget-percent" class="overall-budget-percent">%0</span>
+            <span class="overall-budget-caption">kullanıldı</span>
+          </p>
+          <p id="overall-budget-remaining" class="overall-budget-remaining">₺0,00 kaldı</p>
+        </div>
+
+        <div class="progress-track">
+          <div id="overall-budget-progress" class="progress progress-lg" role="progressbar"
+               aria-labelledby="overall-budget-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="overall-budget-bar" class="progress-bar" style="width: 0%"></div>
+          </div>
+          <div class="progress-scale" aria-hidden="true">
+            <span class="scale-start">%0</span>
+            <span class="scale-80">%80</span>
+            <span class="scale-100">%100</span>
+          </div>
+        </div>
+
+        <p id="overall-budget-text" class="overall-budget-text">₺0,00 / ₺0,00</p>
+      </section>
+    </div>
+
+    <!-- DÜZENLEME MODU BANDI: bir işlem düzenlenirken hidden kaldırılır -->
+    <div id="edit-mode-banner" class="edit-banner" role="status" hidden>
+      <p class="edit-banner-text">
+        <strong>Düzenleme modu:</strong>
+        <span id="edit-mode-label">Seçili işlem</span> düzenleniyor. Değişiklikleri kaydedin veya iptal edin.
+      </p>
+      <button type="button" id="btn-cancel-edit" class="btn btn-sm btn-ghost">Düzenlemeyi İptal Et</button>
+    </div>
+
+    <!-- ÇALIŞMA ALANI: solda işlem listesi (ana alan), sağda form + limitler -->
+    <div class="workspace">
+
+      <!-- FİLTRELEME + İŞLEM TABLOSU -->
+      <section id="transactions-section" class="panel panel-main">
+        <div class="panel-head">
+          <h2 class="panel-title">İşlemler</h2>
+          <span id="transaction-count" class="panel-meta">0 kayıt</span>
+        </div>
+
+        <form id="filter-form" class="filter-bar" role="search">
+          <div class="form-group filter-search">
+            <label for="filter-search">Ara</label>
+            <input type="search" id="filter-search" name="filterSearch" placeholder="Açıklamada ara">
+          </div>
+
+          <div class="form-group">
+            <label for="filter-type">Tür</label>
+            <select id="filter-type" name="filterType">
+              <option value="all">Tümü</option>
+              <option value="gelir">Gelir</option>
+              <option value="gider">Gider</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="filter-category">Kategori</label>
+            <select id="filter-category" name="filterCategory">
+              <option value="all">Tümü</option>
+              <option value="maas">Maaş</option>
+              <option value="ek-gelir">Ek Gelir</option>
+              <option value="market">Market</option>
+              <option value="fatura">Fatura</option>
+              <option value="ulasim">Ulaşım</option>
+              <option value="eglence">Eğlence</option>
+              <option value="saglik">Sağlık</option>
+              <option value="diger">Diğer</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="filter-date-from">Başlangıç</label>
+            <input type="date" id="filter-date-from" name="filterDateFrom">
+          </div>
+
+          <div class="form-group">
+            <label for="filter-date-to">Bitiş</label>
+            <input type="date" id="filter-date-to" name="filterDateTo">
+          </div>
+
+          <button type="reset" id="btn-clear-filters" class="btn btn-ghost">Filtreleri Temizle</button>
+        </form>
+
+        <div id="table-wrapper" class="table-wrapper">
+          <table id="transaction-table" class="transaction-table">
+            <thead>
+              <tr>
+                <!-- Sıralama: butona .is-asc / .is-desc, th'ye aria-sort="ascending|descending" verilir -->
+                <th scope="col" class="col-sortable" aria-sort="none">
+                  <button type="button" id="sort-date" class="sort-btn" data-sort-key="date">
+                    Tarih<span class="sort-icon" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col">Tür</th>
+                <th scope="col">Kategori</th>
+                <th scope="col">Açıklama</th>
+                <th scope="col" class="col-amount col-sortable" aria-sort="none">
+                  <button type="button" id="sort-amount" class="sort-btn" data-sort-key="amount">
+                    Tutar<span class="sort-icon" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" class="col-actions"><span class="visually-hidden">İşlem</span></th>
+              </tr>
+            </thead>
+            <tbody id="transaction-tbody"></tbody>
+          </table>
+
+          <!-- Boş durum: başlangıçta görünür; kayıt eklenince JS hidden verir -->
+          <div id="empty-state" class="empty-state">
+            <svg class="empty-state-icon" viewBox="0 0 24 24" width="36" height="36" aria-hidden="true">
+              <path d="M4 5h16v14H4z M4 9h16 M9 13h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <p id="empty-state-title" class="empty-state-title">Henüz işlem yok</p>
+            <p id="empty-state-text" class="empty-state-text">Bu ay veya seçili filtreler için kayıt bulunamadı. Yeni bir işlem ekleyin ya da üst bardan Demo Verisi Yükle ile örnek verileri görün.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- YAN SÜTUN: işlem formu + kategori limitleri -->
+      <div class="layout-two-col workspace-side">
+
+        <!-- GELİR / GİDER EKLEME FORMU -->
+        <section id="transaction-form-section" class="panel panel-form">
+          <div class="panel-head">
+            <h2 class="panel-title">Yeni İşlem Ekle</h2>
+          </div>
+
+          <form id="transaction-form" class="form-grid" novalidate>
+            <fieldset id="tx-type-group" class="form-group form-group-full">
+              <legend>Tür</legend>
+              <div class="segmented">
+                <input type="radio" id="tx-type-income" name="txType" value="gelir">
+                <label for="tx-type-income">Gelir</label>
+                <input type="radio" id="tx-type-expense" name="txType" value="gider" checked>
+                <label for="tx-type-expense">Gider</label>
+              </div>
+              <small id="tx-type-error" class="error-text" hidden></small>
+            </fieldset>
+
+            <div class="form-group">
+              <label for="tx-amount">Tutar (₺)</label>
+              <input type="number" id="tx-amount" name="txAmount" min="0" step="0.01" placeholder="0,00" inputmode="decimal">
+              <small id="tx-amount-error" class="error-text" hidden></small>
+            </div>
+
+            <div class="form-group">
+              <label for="tx-date">Tarih</label>
+              <input type="date" id="tx-date" name="txDate">
+              <small id="tx-date-error" class="error-text" hidden></small>
+            </div>
+
+            <div class="form-group form-group-full">
+              <label for="tx-category">Kategori</label>
+              <select id="tx-category" name="txCategory">
+                <option value="">Seçin</option>
+                <optgroup label="Gelir" id="tx-category-income-group">
+                  <option value="maas">Maaş</option>
+                  <option value="ek-gelir">Ek Gelir</option>
+                </optgroup>
+                <optgroup label="Gider" id="tx-category-expense-group">
+                  <option value="market">Market</option>
+                  <option value="fatura">Fatura</option>
+                  <option value="ulasim">Ulaşım</option>
+                  <option value="eglence">Eğlence</option>
+                  <option value="saglik">Sağlık</option>
+                  <option value="diger">Diğer</option>
+                </optgroup>
+              </select>
+              <small id="tx-category-error" class="error-text" hidden></small>
+            </div>
+
+            <div class="form-group form-group-full">
+              <label for="tx-description">Açıklama</label>
+              <input type="text" id="tx-description" name="txDescription" maxlength="100" placeholder="Örn. Haftalık alışveriş">
+              <small id="tx-description-error" class="error-text" hidden></small>
+            </div>
+
+            <div class="form-actions form-group-full">
+              <button type="reset" id="btn-reset-transaction" class="btn btn-ghost">Temizle</button>
+              <button type="submit" id="btn-add-transaction" class="btn btn-primary">İşlem Ekle</button>
+            </div>
+
+            <p id="form-error" class="error-text form-group-full" hidden></p>
+          </form>
+        </section>
+
+        <!-- KATEGORİ LİMİTLERİ VE UYARILAR -->
+        <section id="limit-section" class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Kategori Limitleri</h2>
+            <span id="limit-count" class="panel-meta">0 kategori</span>
+          </div>
+
+          <!-- Limit kullanım listesi: JS her kategori için #tpl-limit-item şablonundan öğe ekler -->
+          <ul id="limit-list" class="limit-list"></ul>
+          <p id="limit-empty" class="limit-empty">Henüz limit tanımlanmadı. Aşağıdan bir kategori için aylık limit belirleyin.</p>
+
+          <!-- Uyarı mesajları kapsayıcısı: başlangıçta boş; JS #tpl-alerts içinden kopyalar -->
+          <div id="alert-container" class="alert-container" aria-live="polite"></div>
+
+          <form id="limit-form" class="form-inline" novalidate>
+            <div class="form-group">
+              <label for="limit-category">Kategori</label>
+              <select id="limit-category" name="limitCategory">
+                <option value="">Seçin</option>
+                <option value="market">Market</option>
+                <option value="fatura">Fatura</option>
+                <option value="ulasim">Ulaşım</option>
+                <option value="eglence">Eğlence</option>
+                <option value="saglik">Sağlık</option>
+                <option value="diger">Diğer</option>
+              </select>
+              <small id="limit-category-error" class="error-text" hidden></small>
+            </div>
+
+            <div class="form-group">
+              <label for="limit-amount">Aylık Limit (₺)</label>
+              <input type="number" id="limit-amount" name="limitAmount" min="0" step="0.01" placeholder="0,00" inputmode="decimal">
+              <small id="limit-amount-error" class="error-text" hidden></small>
+            </div>
+
+            <button type="submit" id="btn-save-limit" class="btn btn-secondary">Limiti Kaydet</button>
+          </form>
+        </section>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- =========================================================
+       ŞABLONLAR (görünmez, JS cloneNode ile kullanır)
+       ========================================================= -->
+
+  <!-- İşlem satırları: gelir ve gider örneği -->
+  <template id="tpl-transaction-row">
+    <table><tbody>
+      <tr class="row-income" data-id="1">
+        <td class="cell-date">01.12.2026</td>
+        <td><span class="badge badge-income">Gelir</span></td>
+        <td>Maaş</td>
+        <td class="cell-description" title="Aralık maaşı">Aralık maaşı</td>
+        <td class="col-amount amount-income">+₺35.000,00</td>
+        <td class="col-actions">
+          <div class="row-actions">
+            <button type="button" class="btn btn-sm btn-ghost btn-edit">Düzenle</button>
+            <button type="button" class="btn btn-sm btn-danger btn-delete">Sil</button>
+          </div>
+        </td>
+      </tr>
+      <tr class="row-expense" data-id="2">
+        <td class="cell-date">05.12.2026</td>
+        <td><span class="badge badge-expense">Gider</span></td>
+        <td>Market</td>
+        <td class="cell-description" title="Haftalık alışveriş">Haftalık alışveriş</td>
+        <td class="col-amount amount-expense">−₺1.250,00</td>
+        <td class="col-actions">
+          <div class="row-actions">
+            <button type="button" class="btn btn-sm btn-ghost btn-edit">Düzenle</button>
+            <button type="button" class="btn btn-sm btn-danger btn-delete">Sil</button>
+          </div>
+        </td>
+      </tr>
+    </tbody></table>
+  </template>
+
+  <!-- Limit öğeleri: normal, %80 (.is-warning) ve %100 (.is-danger) örnekleri -->
+  <template id="tpl-limit-item">
+    <!-- Örnek: normal durum -->
+    <li class="limit-item" data-category="ulasim">
+      <div class="limit-item-head">
+        <span class="limit-name">Ulaşım</span>
+        <span class="limit-usage">₺300 / ₺1.000</span>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Ulaşım limit kullanımı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30">
+        <div class="progress-bar" style="width: 30%"></div>
+      </div>
+      <div class="limit-item-foot">
+        <span class="limit-percent">%30</span>
+        <span class="limit-remaining">₺700 kaldı</span>
+      </div>
+    </li>
+    <!-- Örnek: %80 uyarı durumu -->
+    <li class="limit-item is-warning" data-category="market">
+      <div class="limit-item-head">
+        <span class="limit-name">Market</span>
+        <span class="limit-usage">₺2.550 / ₺3.000</span>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Market limit kullanımı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="85">
+        <div class="progress-bar" style="width: 85%"></div>
+      </div>
+      <div class="limit-item-foot">
+        <span class="limit-percent">%85</span>
+        <span class="limit-remaining">₺450 kaldı</span>
+      </div>
+    </li>
+    <!-- Örnek: %100 aşım durumu -->
+    <li class="limit-item is-danger" data-category="eglence">
+      <div class="limit-item-head">
+        <span class="limit-name">Eğlence</span>
+        <span class="limit-usage">₺1.200 / ₺1.000</span>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Eğlence limit kullanımı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="progress-bar" style="width: 100%"></div>
+      </div>
+      <div class="limit-item-foot">
+        <span class="limit-percent">%120</span>
+        <span class="limit-remaining">₺200 aşıldı</span>
+      </div>
+    </li>
+  </template>
+
+  <!-- Uyarılar: .alert-warning (%80) ve .alert-danger (%100) örnekleri -->
+  <template id="tpl-alerts">
+    <div id="alert-market" class="alert alert-warning" role="alert">
+      <strong>Dikkat:</strong> Market kategorisinde limitin %80'ine ulaştınız.
+    </div>
+    <div id="alert-eglence" class="alert alert-danger" role="alert">
+      <strong>Limit aşıldı:</strong> Eğlence kategorisinde aylık limitin %100'ünü geçtiniz.
+    </div>
+  </template>
+
+</body>
+</html>
