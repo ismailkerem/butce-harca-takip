@@ -76,6 +76,8 @@ const txTypeExpense = document.getElementById("tx-type-expense");
 const txAmount = document.getElementById("tx-amount");
 const txDate = document.getElementById("tx-date");
 const txCategory = document.getElementById("tx-category");
+const txCategoryIncomeGroup = document.getElementById("tx-category-income-group");
+const txCategoryExpenseGroup = document.getElementById("tx-category-expense-group");
 const txDescription = document.getElementById("tx-description");
 const btnAddTransaction = document.getElementById("btn-add-transaction");
 const btnResetTransaction = document.getElementById("btn-reset-transaction");
@@ -171,6 +173,19 @@ function clearTransactionErrors() {
 function clearLimitErrors() {
   setFieldError("limit-category", "");
   setFieldError("limit-amount", "");
+}
+
+function updateCategoryOptions() {
+  const isIncome = txTypeIncome.checked;
+  txCategoryIncomeGroup.hidden = !isIncome;
+  txCategoryIncomeGroup.disabled = !isIncome;
+  txCategoryExpenseGroup.hidden = isIncome;
+  txCategoryExpenseGroup.disabled = isIncome;
+
+  const selectedOption = txCategory.options[txCategory.selectedIndex];
+  if (selectedOption && selectedOption.parentElement && selectedOption.parentElement.disabled) {
+    txCategory.value = "";
+  }
 }
 
 // =========================================================
@@ -483,6 +498,7 @@ function startEdit(txId) {
 
   txAmount.value = tx.amount;
   txDate.value = tx.date;
+  updateCategoryOptions();
   txCategory.value = tx.category;
   txDescription.value = tx.description === "-" ? "" : tx.description;
 
@@ -499,6 +515,7 @@ function cancelEdit() {
   editingId = null;
   transactionForm.reset();
   txDate.value = getTodayISO();
+  updateCategoryOptions();
   btnAddTransaction.textContent = "İşlem Ekle";
   editModeBanner.hidden = true;
   transactionFormSection.classList.remove("is-editing");
@@ -568,6 +585,7 @@ transactionForm.addEventListener("submit", function (e) {
     saveToStorage();
     transactionForm.reset();
     txDate.value = getTodayISO();
+    updateCategoryOptions();
     renderAll();
   }
 });
@@ -712,10 +730,14 @@ btnResetData.addEventListener("click", function () {
 // =========================================================
 // BAŞLANGIÇ
 // =========================================================
+txTypeIncome.addEventListener("change", updateCategoryOptions);
+txTypeExpense.addEventListener("change", updateCategoryOptions);
+
 function init() {
   loadFromStorage();
   inputMonth.value = getCurrentMonthISO();
   txDate.value = getTodayISO();
+  updateCategoryOptions();
   renderAll();
 }
 
