@@ -111,15 +111,6 @@ function formatDateTR(isoDate) {
   return `${d}.${m}.${y}`;
 }
 
-function escapeHTML(str) {
-  return String(str)
-    .replace(/&/g, "&" + "amp;")
-    .replace(/</g, "&" + "lt;")
-    .replace(/>/g, "&" + "gt;")
-    .replace(/"/g, "&" + "quot;")
-    .replace(/'/g, "&" + "#39;");
-}
-
 function getTodayISO() {
   const d = new Date();
   const y = d.getFullYear();
@@ -342,33 +333,28 @@ function renderTable(filteredTx, hasMonthlyData) {
 
   emptyStateEl.hidden = true;
 
+  const rowTemplate = document.getElementById("tpl-transaction-row");
+
   filteredTx.forEach((tx) => {
-    const tr = document.createElement("tr");
     const isIncome = tx.type === "gelir";
-    tr.className = isIncome ? "row-income" : "row-expense";
-    if (editingId === tx.id) tr.classList.add("is-editing");
+    // Şablon satırını kopyala: badge ve renk sınıfları satıra göre hazır gelir
+    const sourceRow = rowTemplate.content.querySelector(isIncome ? ".row-income" : ".row-expense");
+    const tr = sourceRow.cloneNode(true);
+
     tr.dataset.id = tx.id;
+    if (editingId === tx.id) tr.classList.add("is-editing");
 
     const sign = isIncome ? "+" : "−";
-    const badgeClass = isIncome ? "badge-income" : "badge-expense";
-    const badgeText = isIncome ? "Gelir" : "Gider";
-    const amountClass = isIncome ? "amount-income" : "amount-expense";
     const catLabel = CATEGORY_LABELS[tx.category] || tx.category;
-    const safeDesc = escapeHTML(tx.description || "-");
+    const desc = tx.description || "-";
 
-    tr.innerHTML = `
-      <td class="cell-date">${formatDateTR(tx.date)}</td>
-      <td><span class="badge ${badgeClass}">${badgeText}</span></td>
-      <td>${catLabel}</td>
-      <td class="cell-description" title="${safeDesc}">${safeDesc}</td>
-      <td class="col-amount ${amountClass}">${sign}${formatCurrency(tx.amount)}</td>
-      <td class="col-actions">
-        <div class="row-actions">
-          <button type="button" class="btn btn-sm btn-ghost btn-edit">Düzenle</button>
-          <button type="button" class="btn btn-sm btn-danger btn-delete">Sil</button>
-        </div>
-      </td>
-    `;
+    tr.querySelector(".cell-date").textContent = formatDateTR(tx.date);
+    tr.cells[2].textContent = catLabel;
+    const descCell = tr.querySelector(".cell-description");
+    descCell.textContent = desc;
+    descCell.title = desc;
+    tr.querySelector(".col-amount").textContent = `${sign}${formatCurrency(tx.amount)}`;
+
     transactionTbody.appendChild(tr);
   });
 }
@@ -395,6 +381,9 @@ function renderLimitsAndAlerts(monthlyTx) {
     }
   });
 
+  const limitTemplate = document.getElementById("tpl-limit-item");
+  const alertsTemplate = document.getElementById("tpl-alerts");
+
   limitEntries.forEach(([cat, limitVal]) => {
     const spent = expenseByCategory[cat] || 0;
     const percent = Math.round((spent / limitVal) * 100);
@@ -402,8 +391,8 @@ function renderLimitsAndAlerts(monthlyTx) {
     const diff = limitVal - spent;
     const catLabel = CATEGORY_LABELS[cat] || cat;
 
-    const li = document.createElement("li");
-    li.className = "limit-item";
+    // Normal şablon öğesini kopyala: sınıf, aria ve yapı şablondan gelir
+    const li = limitTemplate.content.querySelector(".limit-item").cloneNode(true);
     li.dataset.category = cat;
 
     if (percent >= 100) {
@@ -417,35 +406,37 @@ function renderLimitsAndAlerts(monthlyTx) {
         ? `${formatCurrency(diff)} kaldı`
         : `${formatCurrency(Math.abs(diff))} aşıldı`;
 
-    li.innerHTML = `
-      <div class="limit-item-head">
-        <span class="limit-name">${catLabel}</span>
-        <span class="limit-usage">${formatCurrency(spent)} / ${formatCurrency(limitVal)}</span>
-      </div>
-      <div class="progress" role="progressbar" aria-label="${catLabel} limit kullanımı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${clampedPercent}">
-        <div class="progress-bar" style="width: ${clampedPercent}%"></div>
-      </div>
-      <div class="limit-item-foot">
-        <span class="limit-percent">%${percent}</span>
-        <span class="limit-remaining">${remainingText}</span>
-      </div>
-    `;
+    li.querySelector(".limit-name").textContent = catLabel;
+    li.querySelector(".limit-usage").textContent = `${formatCurrency(spent)} / ${formatCurrency(limitVal)}`;
+
+    const progressEl = li.querySelector(".progress");
+    progressEl.setAttribute("aria-label", `${catLabel} limit kullanımı`);
+    progressEl.setAttribute("aria-valuenow", String(clampedPercent));
+    li.querySelector(".progress-bar").style.width = `${clampedPercent}%`;
+
+    li.querySelector(".limit-percent").textContent = `%${percent}`;
+    li.querySelector(".limit-remaining").textContent = remainingText;
+
     limitListEl.appendChild(li);
 
     // Uyarı kutusu oluştur (%80 veya %100)
     if (percent >= 100) {
-      const alertDiv = document.createElement("div");
+      const alertDiv = alertsTemplate.content.querySelector(".alert-danger").cloneNode(true);
       alertDiv.id = `alert-${cat}`;
-      alertDiv.className = "alert alert-danger";
-      alertDiv.setAttribute("role", "alert");
-      alertDiv.innerHTML = `<strong>Limit aşıldı:</strong> ${catLabel} kategorisinde aylık limitin %100'ünü geçtiniz.`;
+      alertDiv.textContent = "";
+      const strongEl = document.createElement("strong");
+      strongEl.textContent = "Limit aşıldı:";
+      alertDiv.appendChild(strongEl);
+      alertDiv.append(` ${catLabel} kategorisinde aylık limitin %100'ünü geçtiniz.`);
       alertContainerEl.appendChild(alertDiv);
     } else if (percent >= 80) {
-      const alertDiv = document.createElement("div");
+      const alertDiv = alertsTemplate.content.querySelector(".alert-warning").cloneNode(true);
       alertDiv.id = `alert-${cat}`;
-      alertDiv.className = "alert alert-warning";
-      alertDiv.setAttribute("role", "alert");
-      alertDiv.innerHTML = `<strong>Dikkat:</strong> ${catLabel} kategorisinde limitin %80'ine ulaştınız.`;
+      alertDiv.textContent = "";
+      const strongEl = document.createElement("strong");
+      strongEl.textContent = "Dikkat:";
+      alertDiv.appendChild(strongEl);
+      alertDiv.append(` ${catLabel} kategorisinde limitin %80'ine ulaştınız.`);
       alertContainerEl.appendChild(alertDiv);
     }
   });
@@ -598,6 +589,7 @@ btnResetTransaction.addEventListener("click", function (e) {
     clearTransactionErrors();
     setTimeout(() => {
       txDate.value = getTodayISO();
+      updateCategoryOptions();
     }, 0);
   }
 });
