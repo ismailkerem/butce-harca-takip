@@ -15,6 +15,9 @@ const CATEGORY_LABELS = {
   diger: "Diğer"
 };
 
+const INCOME_CATEGORIES = ["maas", "ek-gelir"];
+const EXPENSE_CATEGORIES = ["market", "fatura", "ulasim", "eglence", "saglik", "diger"];
+
 let transactions = [];
 let limits = {};
 let editingId = null;
@@ -176,6 +179,32 @@ function updateCategoryOptions() {
   const selectedOption = txCategory.options[txCategory.selectedIndex];
   if (selectedOption && selectedOption.parentElement && selectedOption.parentElement.disabled) {
     txCategory.value = "";
+  }
+}
+
+function updateFilterCategoryOptions() {
+  const typeVal = filterType.value;
+  let allowedCategories = INCOME_CATEGORIES.concat(EXPENSE_CATEGORIES);
+  if (typeVal === "gelir") {
+    allowedCategories = INCOME_CATEGORIES;
+  } else if (typeVal === "gider") {
+    allowedCategories = EXPENSE_CATEGORIES;
+  }
+
+  Array.from(filterCategory.options).forEach((option) => {
+    if (option.value === "all") {
+      option.hidden = false;
+      option.disabled = false;
+      return;
+    }
+    const isAllowed = allowedCategories.includes(option.value);
+    option.hidden = !isAllowed;
+    option.disabled = !isAllowed;
+  });
+
+  const selectedOption = filterCategory.options[filterCategory.selectedIndex];
+  if (selectedOption && selectedOption.disabled) {
+    filterCategory.value = "all";
   }
 }
 
@@ -634,16 +663,25 @@ if (filterForm) {
   });
 }
 
-[filterSearch, filterType, filterCategory, filterDateFrom, filterDateTo].forEach(
+[filterSearch, filterCategory, filterDateFrom, filterDateTo].forEach(
   (el) => {
     el.addEventListener("input", renderAll);
     el.addEventListener("change", renderAll);
   }
 );
 
+// Tür değişince kategori seçeneklerini senkronla, sonra yeniden çiz
+filterType.addEventListener("change", function () {
+  updateFilterCategoryOptions();
+  renderAll();
+});
+
 btnClearFilters.addEventListener("click", function () {
   if (filterForm) filterForm.reset();
-  setTimeout(renderAll, 0);
+  setTimeout(() => {
+    updateFilterCategoryOptions();
+    renderAll();
+  }, 0);
 });
 
 [sortDateBtn, sortAmountBtn].forEach((btn) => {
@@ -730,6 +768,7 @@ function init() {
   inputMonth.value = getCurrentMonthISO();
   txDate.value = getTodayISO();
   updateCategoryOptions();
+  updateFilterCategoryOptions();
   renderAll();
 }
 
