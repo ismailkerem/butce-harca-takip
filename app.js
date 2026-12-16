@@ -320,7 +320,8 @@ function renderOverallBudget(totalExpense) {
     return;
   }
 
-  const percent = Math.round((totalExpense / totalLimit) * 100);
+  const ratio = totalExpense / totalLimit;
+  const percent = Math.floor(ratio * 100);
   const clampedPercent = Math.min(percent, 100);
   const diff = totalLimit - totalExpense;
 
@@ -335,9 +336,9 @@ function renderOverallBudget(totalExpense) {
     overallBudgetRemainingEl.textContent = `${formatCurrency(Math.abs(diff))} aşıldı`;
   }
 
-  if (percent >= 100) {
+  if (totalExpense >= totalLimit) {
     overallBudgetEl.classList.add("is-danger");
-  } else if (percent >= 80) {
+  } else if (ratio >= 0.8) {
     overallBudgetEl.classList.add("is-warning");
   }
 }
@@ -415,7 +416,8 @@ function renderLimitsAndAlerts(monthlyTx) {
 
   limitEntries.forEach(([cat, limitVal]) => {
     const spent = expenseByCategory[cat] || 0;
-    const percent = Math.round((spent / limitVal) * 100);
+    const ratio = spent / limitVal;
+    const percent = Math.floor(ratio * 100);
     const clampedPercent = Math.min(percent, 100);
     const diff = limitVal - spent;
     const catLabel = CATEGORY_LABELS[cat] || cat;
@@ -424,9 +426,9 @@ function renderLimitsAndAlerts(monthlyTx) {
     const li = limitTemplate.content.querySelector(".limit-item").cloneNode(true);
     li.dataset.category = cat;
 
-    if (percent >= 100) {
+    if (spent >= limitVal) {
       li.classList.add("is-danger");
-    } else if (percent >= 80) {
+    } else if (ratio >= 0.8) {
       li.classList.add("is-warning");
     }
 
@@ -449,7 +451,7 @@ function renderLimitsAndAlerts(monthlyTx) {
     limitListEl.appendChild(li);
 
     // Uyarı kutusu oluştur (%80 veya %100)
-    if (percent >= 100) {
+    if (spent >= limitVal) {
       const alertDiv = alertsTemplate.content.querySelector(".alert-danger").cloneNode(true);
       alertDiv.id = `alert-${cat}`;
       alertDiv.textContent = "";
@@ -458,7 +460,7 @@ function renderLimitsAndAlerts(monthlyTx) {
       alertDiv.appendChild(strongEl);
       alertDiv.append(` ${catLabel} kategorisinde aylık limitin %100'ünü geçtiniz.`);
       alertContainerEl.appendChild(alertDiv);
-    } else if (percent >= 80) {
+    } else if (ratio >= 0.8) {
       const alertDiv = alertsTemplate.content.querySelector(".alert-warning").cloneNode(true);
       alertDiv.id = `alert-${cat}`;
       alertDiv.textContent = "";
@@ -725,6 +727,11 @@ limitForm.addEventListener("submit", function (e) {
 
 // 6. Demo Verisi Yükle & Veriyi Sıfırla
 btnLoadDemo.addEventListener("click", function () {
+  if (transactions.length > 0 || Object.keys(limits).length > 0) {
+    if (!confirm("Mevcut işlemler ve kategori limitleri silinip demo verisi yüklenecek. Devam etmek istiyor musunuz?")) {
+      return;
+    }
+  }
   const ym = inputMonth.value || getCurrentMonthISO();
   transactions = [
     { id: "101", type: "gelir", amount: 35000, date: `${ym}-01`, category: "maas", description: "Aylık maaş" },
